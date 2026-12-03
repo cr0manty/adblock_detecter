@@ -25,8 +25,41 @@ class AdBlockDetecter {
       return true;
     }
 
+    if (detectIdBait ||
+        detectInjectedStyles ||
+        detectKnownGlobals ||
+        detectInjectedElements) {
+      return true;
+    }
+
+    if (await detectBaitScript) {
+      return true;
+    }
+
+    if (await detectBaitImage) {
+      return true;
+    }
+
+    if (await detectBaitFetch) {
+      return true;
+    }
+
     return false;
   }
+
+  bool get detectIdBait => _helper.doesIdBaitGetBlocked();
+
+  bool get detectInjectedStyles => _helper.doesInjectedStyleHideBait();
+
+  bool get detectKnownGlobals => _helper.hasKnownAdblockGlobals();
+
+  bool get detectInjectedElements => _helper.hasAdblockInjectedElements();
+
+  Future<bool> get detectBaitScript => _helper.doesBaitScriptGetBlocked();
+
+  Future<bool> get detectBaitImage => _helper.doesBaitImageGetBlocked();
+
+  Future<bool> get detectBaitFetch => _helper.doesBaitFetchGetBlocked();
 
   /// Detect if an ad blocker is blocking ads in the DOM itself
   bool get detectDomAdblocker {

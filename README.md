@@ -7,6 +7,8 @@
 - **Brave browser** shields detection
 - **Opera browser** adblocker detection
 - **uBlock origin** detection
+- Bait **script, image and request** blocking detection
+- Injected styles, globals and elements detection
 
 
 ## Use this package as a library
@@ -15,7 +17,7 @@ Add this to your package's `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  adblock_detecter: ^0.1.0
+  adblock_detecter: ^0.2.0
 ```
 
 You can install packages from the command line with Flutter:

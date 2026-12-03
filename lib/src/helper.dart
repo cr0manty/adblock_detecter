@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:html';
 import 'dart:js' as js;
 
@@ -122,5 +123,133 @@ class Helper {
 
     // Call the `uBlockActive` JavaScript function and return its result
     return js.context.callMethod('uBlockActive');
+  }
+
+  Element createIdBaitElement() {
+    final bait = document.createElement('div');
+    bait.id = 'ad-banner';
+    bait.setAttribute(
+      'class',
+      'ad-placement ad-unit adsbox ad-banner advert advertisement '
+          'banner_ad sponsored-ad google-ad',
+    );
+    bait.setAttribute(
+      'style',
+      'width: 10px !important; height: 10px !important;'
+          ' position: absolute !important; left: -10000px !important;'
+          ' top: -1000px !important;',
+    );
+    return bait;
+  }
+
+  bool doesIdBaitGetBlocked() {
+    final bait = createIdBaitElement();
+    document.body?.append(bait);
+    final blocked = doesElementIsBlocked(bait);
+    bait.remove();
+    return blocked;
+  }
+
+  bool doesInjectedStyleHideBait() {
+    final bait = document.createElement('div');
+    bait.setAttribute('class', 'adsbox ad-slot');
+    bait.setAttribute(
+      'style',
+      'position: absolute !important; left: -10000px !important;',
+    );
+    bait.text = '\u00a0';
+    document.body?.append(bait);
+    final hidden = bait.offsetHeight == 0 || bait.offsetParent == null;
+    bait.remove();
+    return hidden;
+  }
+
+  bool hasKnownAdblockGlobals() {
+    const globals = ['canRunAds', 'adblockDetected'];
+    for (final name in globals) {
+      if (js.context[name] == false) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool hasAdblockInjectedElements() {
+    const selectors = [
+      '[id^="abp-"]',
+      '[class*="adblock-overlay"]',
+      'style[id^="ublock"]',
+      'html[abp]',
+      'iframe[src*="adblockplus"]',
+    ];
+    for (final selector in selectors) {
+      if (document.querySelector(selector) != null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<bool> doesBaitScriptGetBlocked({
+    Duration timeout = const Duration(seconds: 3),
+  }) {
+    final completer = Completer<bool>();
+    final script = ScriptElement()
+      ..async = true
+      ..src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'
+          '?adblock_check=${DateTime.now().millisecondsSinceEpoch}';
+
+    void finish(bool blocked) {
+      if (!completer.isCompleted) {
+        completer.complete(blocked);
+      }
+      script.remove();
+    }
+
+    script.onLoad.first.then((_) => finish(false));
+    script.onError.first.then((_) => finish(true));
+    Timer(timeout, () => finish(false));
+    document.head?.append(script);
+    return completer.future;
+  }
+
+  Future<bool> doesBaitImageGetBlocked({
+    Duration timeout = const Duration(seconds: 3),
+  }) {
+    final completer = Completer<bool>();
+    final image = ImageElement()
+      ..src = 'https://googleads.g.doubleclick.net/pagead/images/ad.gif'
+          '?adblock_check=${DateTime.now().millisecondsSinceEpoch}';
+
+    void finish(bool blocked) {
+      if (!completer.isCompleted) {
+        completer.complete(blocked);
+      }
+    }
+
+    image.onLoad.first.then((_) => finish(false));
+    image.onError.first.then((_) => finish(true));
+    Timer(timeout, () => finish(false));
+    return completer.future;
+  }
+
+  Future<bool> doesBaitFetchGetBlocked({
+    Duration timeout = const Duration(seconds: 3),
+  }) async {
+    const urls = [
+      'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js',
+      'https://www.googletagservices.com/tag/js/gpt.js',
+      'https://static.ads-twitter.com/uwt.js',
+    ];
+    for (final url in urls) {
+      try {
+        await HttpRequest.request(url, method: 'HEAD').timeout(timeout);
+      } on TimeoutException {
+        continue;
+      } catch (_) {
+        return true;
+      }
+    }
+    return false;
   }
 }
