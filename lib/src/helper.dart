@@ -1,14 +1,13 @@
 import 'dart:async';
-import 'dart:html';
-import 'dart:js' as js;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:http/http.dart' as http;
+import 'package:web/web.dart';
 
 class Helper {
-  /// Create a DOM element that should be seen as an ad by adblockers
-  /// return [Element]
-  Element createBaitElement() {
-    final bait = document.createElement('div');
+  HTMLElement createBaitElement() {
+    final bait = HTMLDivElement();
 
     bait.setAttribute(
       'class',
@@ -26,8 +25,7 @@ class Helper {
     return bait;
   }
 
-  /// Check if a DOM element seems to be blocked by an adblocker or not
-  bool doesElementIsBlocked(Element? element) {
+  bool doesElementIsBlocked(HTMLElement? element) {
     if (element?.offsetParent == null ||
         element?.offsetHeight == 0 ||
         element?.offsetLeft == 0 ||
@@ -37,7 +35,7 @@ class Helper {
         element?.clientWidth == 0) {
       return true;
     } else if (element != null) {
-      final elemCS = element.getComputedStyle();
+      final elemCS = window.getComputedStyle(element);
       if (elemCS.getPropertyValue('display') == 'none' ||
           elemCS.getPropertyValue('visibility') == 'hidden') {
         return true;
@@ -47,19 +45,16 @@ class Helper {
     return false;
   }
 
-  /// Check if Brave is the current browser
   bool isBraveBrowser() {
-    // TODO: add cheking for brave browser
     final agent = window.navigator.userAgent.toLowerCase();
     final chrom = RegExp('chrome|crios');
     final edge = RegExp('edge|opr');
 
     final isChrome = chrom.hasMatch(agent) && !edge.hasMatch(agent);
-    final isBrave = isChrome && (window.navigator.mimeTypes?.isEmpty ?? true);
+    final isBrave = isChrome && (window.navigator.mimeTypes.length == 0);
     return isBrave;
   }
 
-  /// Check if Opera is the current browser
   bool isOperaBrowser() {
     final regExp = RegExp('Opera|OPR');
     final isMatching = regExp.hasMatch(window.navigator.userAgent);
@@ -67,21 +62,13 @@ class Helper {
     return isMatching;
   }
 
-  /// Create and execute an HTTP request that should be blocked by an adblocker
   Future<http.Response> createBaitRequest() {
     final url = Uri.parse(
       'https://raw.githubusercontent.com/wmcmurray/just-detect-adblock/master/baits/pagead2.googlesyndication.com',
     );
-
-    /// NOTE : it will generate traffic only when brave shields are off tho,
-    /// because the request is not actually sent when the url is being blocked
     return http.get(url);
   }
 
-  /// NOTE : brave seems to let blocked requests return
-  /// a valid HTTP status code,
-  /// but the content returned is empty, so we check if
-  /// we see the content that we know is in our bait file
   Future<bool> doesBaitRequestIsBlockedByBrave() async {
     final response = await createBaitRequest();
 
@@ -91,9 +78,6 @@ class Helper {
     return response.statusCode == 200 && !isMatching;
   }
 
-  /// NOTE : opera seems to set the HTTP status code to 0
-  /// and empty content, so we check if we see the content
-  /// that we know is in our bait file
   Future<bool> doesBaitRequestIsBlockedByOpera() async {
     final response = await createBaitRequest();
 
@@ -104,29 +88,25 @@ class Helper {
   }
 
   bool uBlockOriginDetection() {
-    // Define a JavaScript function `uBlockActive` in the global context
-    js.context['uBlockActive'] = () {
-      // Attempt to retrieve the `adsbygoogle` object from the
-      // global JavaScript context
-      final adsbygoogle = js.context['adsbygoogle'];
-
-      // Check if the `adsbygoogle` object exists and has a `push`
-      // method with non-empty content
-      if (adsbygoogle != null &&
-          adsbygoogle.callMethod('push', []).length > 0) {
-        // If ads are present, uBlock Origin is not active
-        return false;
+    final adsbygoogle = globalContext.getProperty<JSAny?>('adsbygoogle'.toJS);
+    if (adsbygoogle.typeofEquals('object') && adsbygoogle != null) {
+      final pushed = (adsbygoogle as JSObject).callMethod<JSAny?>(
+        'push'.toJS,
+        JSArray<JSAny?>(),
+      );
+      if (pushed.typeofEquals('object') && pushed != null) {
+        final length = (pushed as JSObject).getProperty<JSAny?>('length'.toJS);
+        if (length.typeofEquals('number') &&
+            (length! as JSNumber).toDartDouble > 0) {
+          return false;
+        }
       }
-      // If no ads are detected, assume uBlock Origin is active
-      return true;
-    };
-
-    // Call the `uBlockActive` JavaScript function and return its result
-    return js.context.callMethod('uBlockActive');
+    }
+    return true;
   }
 
-  Element createIdBaitElement() {
-    final bait = document.createElement('div');
+  HTMLElement createIdBaitElement() {
+    final bait = HTMLDivElement();
     bait.id = 'ad-banner';
     bait.setAttribute(
       'class',
@@ -151,13 +131,13 @@ class Helper {
   }
 
   bool doesInjectedStyleHideBait() {
-    final bait = document.createElement('div');
+    final bait = HTMLDivElement();
     bait.setAttribute('class', 'adsbox ad-slot');
     bait.setAttribute(
       'style',
       'position: absolute !important; left: -10000px !important;',
     );
-    bait.text = '\u00a0';
+    bait.textContent = '\u00a0';
     document.body?.append(bait);
     final hidden = bait.offsetHeight == 0 || bait.offsetParent == null;
     bait.remove();
@@ -167,7 +147,8 @@ class Helper {
   bool hasKnownAdblockGlobals() {
     const globals = ['canRunAds', 'adblockDetected'];
     for (final name in globals) {
-      if (js.context[name] == false) {
+      final value = globalContext.getProperty<JSAny?>(name.toJS);
+      if (value.typeofEquals('boolean') && !(value! as JSBoolean).toDart) {
         return true;
       }
     }
@@ -194,7 +175,7 @@ class Helper {
     Duration timeout = const Duration(seconds: 3),
   }) {
     final completer = Completer<bool>();
-    final script = ScriptElement()
+    final script = HTMLScriptElement()
       ..async = true
       ..src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'
           '?adblock_check=${DateTime.now().millisecondsSinceEpoch}';
@@ -206,8 +187,8 @@ class Helper {
       script.remove();
     }
 
-    script.onLoad.first.then((_) => finish(false));
-    script.onError.first.then((_) => finish(true));
+    script.addEventListener('load', ((Event _) => finish(false)).toJS);
+    script.addEventListener('error', ((Event _) => finish(true)).toJS);
     Timer(timeout, () => finish(false));
     document.head?.append(script);
     return completer.future;
@@ -217,7 +198,7 @@ class Helper {
     Duration timeout = const Duration(seconds: 3),
   }) {
     final completer = Completer<bool>();
-    final image = ImageElement()
+    final image = HTMLImageElement()
       ..src = 'https://googleads.g.doubleclick.net/pagead/images/ad.gif'
           '?adblock_check=${DateTime.now().millisecondsSinceEpoch}';
 
@@ -227,8 +208,8 @@ class Helper {
       }
     }
 
-    image.onLoad.first.then((_) => finish(false));
-    image.onError.first.then((_) => finish(true));
+    image.addEventListener('load', ((Event _) => finish(false)).toJS);
+    image.addEventListener('error', ((Event _) => finish(true)).toJS);
     Timer(timeout, () => finish(false));
     return completer.future;
   }
@@ -243,10 +224,13 @@ class Helper {
     ];
     for (final url in urls) {
       try {
-        await HttpRequest.request(url, method: 'HEAD').timeout(timeout);
+        await window
+            .fetch(url.toJS, RequestInit(method: 'HEAD', mode: 'no-cors'))
+            .toDart
+            .timeout(timeout);
       } on TimeoutException {
         continue;
-      } catch (_) {
+      } on Object {
         return true;
       }
     }

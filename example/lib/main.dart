@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:adblock_detecter/adblock_detecter.dart';
+import 'package:flutter/material.dart';
 
 void main() {
   runApp(const MyApp());

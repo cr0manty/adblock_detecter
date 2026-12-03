@@ -1,11 +1,11 @@
 name: adblock_detecter
 description: Detect AdBlocker for Flutter Web
-version: 0.2.0
+version: 0.2.1
 homepage: https://github.com/cr0manty/adblock_detecter
 
 environment:
-  sdk: ">=2.12.0 <4.0.0"
-  flutter: ">=1.20.0"
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.19.0"
 
 dependencies:
   flutter:
@@ -13,9 +13,10 @@ dependencies:
   flutter_web_plugins:
     sdk: flutter
   http: ">=0.13.0 <2.0.0"
-  js: ">=0.6.3 <0.8.0"
+  web: ">=0.5.1 <2.0.0"
 
 dev_dependencies:
+  pedantic: ^1.9.0
   flutter_test:
     sdk: flutter
 

@@ -1,3 +1,9 @@
+## 0.2.1
+
+* Update code styles
+* update deprecated methods
+
+
 ## 0.2.0
 
 * widen dependency ranges (http >=0.13.0 <2.0.0, js >=0.6.3 <0.8.0)
